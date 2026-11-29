@@ -26,6 +26,11 @@ FIX() {
 GNUTLS_FILE="$FEEDS_PATH/packages/libs/gnutls/Makefile"
 FIX "gnutls" "$GNUTLS_FILE" sed -i '/package.mk/a CONFIGURE_ARGS += --without-tpm2' "$GNUTLS_FILE"
 
+#移除feeds中tailscale自带的init/config，避免与luci-app-tailscale在apk打包时产生文件冲突
+TAILSCALE_FILE="$FEEDS_PATH/packages/net/tailscale/Makefile"
+[ -d "$PACKAGE_PATH/luci-app-tailscale" ] && \
+	FIX "tailscale" "$TAILSCALE_FILE" sed -i '/\/etc\/init\.d\/tailscale/d; /\/etc\/config\/tailscale/d' "$TAILSCALE_FILE"
+
 #修改argon主题字体和颜色
 ARGON_FILE="$PACKAGE_PATH/luci-theme-argon/luci-app-argon-config/root/etc/config/argon"
 FIX "theme-argon" "$ARGON_FILE" sed -i "s/primary '.*'/primary '#31a1a1'/g; s/'0.2'/'0.5'/g; s/'none'/'bing'/g; s/'600'/'normal'/g" "$ARGON_FILE"
