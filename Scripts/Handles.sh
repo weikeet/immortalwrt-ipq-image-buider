@@ -59,6 +59,8 @@ FIX_HONK_STAGE() {
 	curl -fsSL "$BASE_URL/generated-doona-stage.mk" -o "$HONK_DIR/generated-doona-stage.mk"
 	grep -q '^PKG_SOURCE_URL:=' "$HONK_DIR/generated-stage.mk"
 	grep -q '^DOONA_ARCHIVE:=' "$HONK_DIR/generated-doona-stage.mk"
+	# OpenWrt download.pl 会自动在 URL 后拼接 /$(FILE)，移除 Makefile 中重复的 $(DOONA_ARCHIVE)
+	sed -i 's|URL:=\$(DOONA_SOURCE_URL)/\$(DOONA_ARCHIVE)|URL:=$(DOONA_SOURCE_URL)/|' "$HONK_DIR/Makefile"
 }
 HONK_DIR="$PACKAGE_PATH/luci-app-honk/honk"
 FIX "honk-stage" "$HONK_DIR/Makefile" FIX_HONK_STAGE "$HONK_DIR"
