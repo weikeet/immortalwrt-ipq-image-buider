@@ -42,3 +42,23 @@ FIX "mini-diskmanager" "$DISKMANAGER_FILE" sed -i "s/services/system/g" "$DISKMA
 #修改natmapt菜单位置
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
+
+#补全honk核心与Doona面板的staging构建元数据（避免默认staging路径404）
+FIX_HONK_STAGE() {
+	local HONK_DIR="$1"
+	local AUTH_ARGS=()
+	[ -n "${GITHUB_TOKEN:-}" ] && AUTH_ARGS=(-H "Authorization: Bearer $GITHUB_TOKEN")
+
+	local STAGE_TAG
+	STAGE_TAG=$(curl -fsSL "${AUTH_ARGS[@]}" "https://api.github.com/repos/szwjp/luci-app-honk/releases?per_page=20" \
+		| jq -r 'map(select(.tag_name | startswith("source-"))) | first | .tag_name // empty')
+	[ -n "$STAGE_TAG" ] || STAGE_TAG="source-46227565264"
+
+	local BASE_URL="https://github.com/szwjp/luci-app-honk/releases/download/$STAGE_TAG"
+	curl -fsSL "$BASE_URL/generated-stage.mk" -o "$HONK_DIR/generated-stage.mk"
+	curl -fsSL "$BASE_URL/generated-doona-stage.mk" -o "$HONK_DIR/generated-doona-stage.mk"
+	grep -q '^PKG_SOURCE_URL:=' "$HONK_DIR/generated-stage.mk"
+	grep -q '^DOONA_ARCHIVE:=' "$HONK_DIR/generated-doona-stage.mk"
+}
+HONK_DIR="$PACKAGE_PATH/luci-app-honk/honk"
+FIX "honk-stage" "$HONK_DIR/Makefile" FIX_HONK_STAGE "$HONK_DIR"
