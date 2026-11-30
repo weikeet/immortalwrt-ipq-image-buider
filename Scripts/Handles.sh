@@ -66,6 +66,11 @@ FIX_HONK_STAGE() {
 	grep -q '^DOONA_ARCHIVE:=' "$HONK_DIR/generated-doona-stage.mk"
 	# OpenWrt download.pl 会自动在 URL 后拼接 /$(FILE)，移除 Makefile 中重复的 $(DOONA_ARCHIVE)
 	sed -i 's|URL:=\$(DOONA_SOURCE_URL)/\$(DOONA_ARCHIVE)|URL:=$(DOONA_SOURCE_URL)/|' "$HONK_DIR/Makefile"
+	# IPQ60XX 内核分区上限 6144k，改用外置 vmlinux-btf 替代内核内嵌 BTF，并兼容脚本检测
+	sed -i 's|+@KERNEL_DEBUG_INFO_BTF|+vmlinux-btf|g' "$HONK_DIR/Makefile"
+	for f in "$HONK_DIR/files/control.sh" "$HONK_DIR/files/update.sh"; do
+		[ -f "$f" ] && sed -i 's#\[ -r /sys/kernel/btf/vmlinux \]#& || [ -r /usr/lib/debug/boot/vmlinux ]#g' "$f"
+	done
 }
 HONK_DIR="$PACKAGE_PATH/luci-app-honk/honk"
 FIX "honk-stage" "$HONK_DIR/Makefile" FIX_HONK_STAGE "$HONK_DIR"

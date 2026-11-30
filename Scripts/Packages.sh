@@ -95,6 +95,7 @@ UPDATE_PACKAGE "qmodem-generic" "LianXia233/luci-app-qmodem-generic" "main"
 #添加自定义软件包
 UPDATE_PACKAGE "lucky" "sirpdboy/luci-app-lucky" "main"
 UPDATE_PACKAGE "luci-app-tailscale" "asvow/luci-app-tailscale" "main"
+UPDATE_PACKAGE "vmlinux-btf" "MinimaxFlora/luci-app-honk" "main" "pkg"
 UPDATE_PACKAGE "luci-app-honk" "szwjp/luci-app-honk" "main" "" "honk"
 
 #更新软件包版本
