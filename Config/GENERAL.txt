@@ -3,7 +3,7 @@ CONFIG_PACKAGE_luci-app-gecoosac=n
 CONFIG_PACKAGE_luci-app-partexp=n
 CONFIG_PACKAGE_luci-app-samba4=n
 #自行增加插件
-CONFIG_PACKAGE_luci-app-tailscale=y
+CONFIG_PACKAGE_luci-app-tailscale-community=y
 CONFIG_PACKAGE_luci-app-quickfile=y
 #科学插件调整
 CONFIG_PACKAGE_luci-app-openclash=y
