@@ -19,10 +19,11 @@
 .
 ├── .gitattributes                  # 强制 *.txt 和 *.sh 使用 LF 行尾
 ├── .github/
-│   ├── scripts/                    # CI 宿主环境与工具链优化脚本（在 ./wrt 内执行）
+│   ├── scripts/                    # CI 宿主环境、工具链优化与发布脚本（在 ./wrt 内执行）
 │   │   ├── collect-build-reports.sh
 │   │   ├── prepare-build-host.sh
 │   │   ├── prepare-i2c-tools.sh
+│   │   ├── prepare-release.sh
 │   │   ├── prepare-rust.sh
 │   │   └── rust-prebuilt.mk
 │   └── workflows/                  # GitHub Actions 工作流编排
@@ -89,7 +90,7 @@
 8. **构建报告、缓存轮替与发布**
    - `always()` 执行 `collect-build-reports.sh` 并上传 `build-reports` artifact（保留 7 天）。
    - 非精确命中且构建成功时保存 `WRT_CACHE_KEY` 缓存；随后 `cache-rollover` job 删除同 `WRT_CACHE_PREFIX` 下的旧版本缓存。
-   - 导出 `Config-*.txt`；非测试模式重命名目标固件为 `<NAME>-<WRT_INFO>-<WRT_BRANCH>-<WRT_WIFI>-<WRT_DATE>.<EXT>` 并发布 GitHub Release（`softprops/action-gh-release@master`）。
+   - 执行 `.github/scripts/prepare-release.sh`：导出 `Config-*.txt`、去重合并 `Manifest-*.txt`、按 `<NAME>-<WRT_INFO>-<WRT_BRANCH>-<WRT_WIFI>-<WRT_DATE>.<EXT>` 重命名固件、生成 `SHA256SUMS-*.txt` 并构建结构化 `release-body.md`，最终由 `softprops/action-gh-release@master` 发布 GitHub Release。
 
 ---
 
