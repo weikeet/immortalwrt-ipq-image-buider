@@ -42,3 +42,66 @@ FIX "mini-diskmanager" "$DISKMANAGER_FILE" sed -i "s/services/system/g" "$DISKMA
 #修改natmapt菜单位置
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
+
+#修改OpenClash内置内核为dev分支smart内核并内置LightGBM模型
+patch_openclash_smart_core() {
+	local MK_FILE=$1
+	local TMP_FILE="${MK_FILE}.tmp"
+	local RECIPE_FILE="${MK_FILE}.recipe.tmp"
+	local INCLUDE_LINE='ifeq ($(CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE),y)'
+	local ANCHOR_LINE=$'\trm -f $(PKG_BUILD_DIR)/clash_meta.tar.gz $(PKG_BUILD_DIR)/clash'
+
+	if ! grep -Fq 'core/master/meta/clash-' "$MK_FILE" && ! grep -Fq 'core/dev/smart/clash-' "$MK_FILE"; then
+		echo "openclash core URL not found in $MK_FILE"
+		return 1
+	fi
+
+	awk '{ gsub(/core\/master\/meta\/clash-/, "core/dev/smart/clash-"); print }' "$MK_FILE" > "$TMP_FILE" &&
+		mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
+
+	if ! grep -Fqx 'RSTRIP:=:' "$MK_FILE"; then
+		grep -Fqx "$INCLUDE_LINE" "$MK_FILE" || { echo "include anchor not found in $MK_FILE"; return 1; }
+		awk -v anchor="$INCLUDE_LINE" '{ print; if ($0 == anchor) print "RSTRIP:=:" }' "$MK_FILE" > "$TMP_FILE" &&
+			mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
+	fi
+
+	if ! grep -Fq 'LightGBM-Model/Model.bin' "$MK_FILE"; then
+		grep -Fqx "$ANCHOR_LINE" "$MK_FILE" || { echo "compile anchor not found in $MK_FILE"; return 1; }
+		cat <<'EOF' > "$RECIPE_FILE"
+	curl -fSL --connect-timeout 30 --retry 3 \
+		-o $(PKG_BUILD_DIR)/Model.bin \
+		"https://github.com/vernesong/mihomo/releases/download/LightGBM-Model/Model.bin"
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/Model.bin $(PKG_BUILD_DIR)/root/etc/openclash/Model.bin
+	rm -f $(PKG_BUILD_DIR)/Model.bin
+	sed -i \
+		-e "s/option release_branch '.*'/option release_branch 'dev'/" \
+		-e "s/option smart_enable '.*'/option smart_enable '1'/" \
+		$(PKG_BUILD_DIR)/root/etc/config/openclash
+	if grep -q "option smart_enable_lgbm" $(PKG_BUILD_DIR)/root/etc/config/openclash; then \
+		sed -i "s/option smart_enable_lgbm '.*'/option smart_enable_lgbm '1'/" $(PKG_BUILD_DIR)/root/etc/config/openclash; \
+	else \
+		awk '{ print } /option smart_enable '\''1'\''/ { print "\toption smart_enable_lgbm '\''1'\''" }' \
+			$(PKG_BUILD_DIR)/root/etc/config/openclash > $(PKG_BUILD_DIR)/root/etc/config/openclash.tmp && \
+		mv $(PKG_BUILD_DIR)/root/etc/config/openclash.tmp $(PKG_BUILD_DIR)/root/etc/config/openclash; \
+	fi
+EOF
+		awk -v anchor="$ANCHOR_LINE" -v rfile="$RECIPE_FILE" '
+			{
+				print
+				if ($0 == anchor) {
+					while ((getline line < rfile) > 0) print line
+					close(rfile)
+				}
+			}
+		' "$MK_FILE" > "$TMP_FILE" &&
+			mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE" "$RECIPE_FILE"; return 1; }
+		rm -f "$RECIPE_FILE"
+	fi
+
+	grep -Fq 'core/dev/smart/clash-' "$MK_FILE" &&
+		grep -Fqx 'RSTRIP:=:' "$MK_FILE" &&
+		grep -Fq 'LightGBM-Model/Model.bin' "$MK_FILE"
+}
+
+OPENCLASH_MAKEFILE="$PACKAGE_PATH/luci-app-openclash/Makefile"
+FIX "openclash-smart-core" "$OPENCLASH_MAKEFILE" patch_openclash_smart_core "$OPENCLASH_MAKEFILE"
