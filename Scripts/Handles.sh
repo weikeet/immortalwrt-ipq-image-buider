@@ -59,6 +59,11 @@ patch_openclash_smart_core() {
 	awk '{ gsub(/core\/master\/meta\/clash-/, "core/dev/smart/clash-"); print }' "$MK_FILE" > "$TMP_FILE" &&
 		mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
 
+	if ! grep -Fq '$$$$CORE_ARCH' "$MK_FILE"; then
+		awk '{ gsub(/\$\$CORE_ARCH/, "$$$$CORE_ARCH"); print }' "$MK_FILE" > "$TMP_FILE" &&
+			mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
+	fi
+
 	if ! grep -Fqx 'RSTRIP:=:' "$MK_FILE"; then
 		grep -Fqx "$INCLUDE_LINE" "$MK_FILE" || { echo "include anchor not found in $MK_FILE"; return 1; }
 		awk -v anchor="$INCLUDE_LINE" '{ print; if ($0 == anchor) print "RSTRIP:=:" }' "$MK_FILE" > "$TMP_FILE" &&
@@ -98,7 +103,8 @@ EOF
 		rm -f "$RECIPE_FILE"
 	fi
 
-	grep -Fq 'core/dev/smart/clash-' "$MK_FILE" &&
+	grep -Fq 'if [ -z "$$$$CORE_ARCH" ]' "$MK_FILE" &&
+		grep -Fq 'core/dev/smart/clash-$$$$CORE_ARCH.tar.gz' "$MK_FILE" &&
 		grep -Fqx 'RSTRIP:=:' "$MK_FILE" &&
 		grep -Fq 'LightGBM-Model/Model.bin' "$MK_FILE"
 }
