@@ -38,3 +38,34 @@ FIX "theme-aurora" "$AURORA_PATH" find "$AURORA_PATH" -type f -name '*.template'
 #修改natmapt菜单位置
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
+
+#适配OpenWrt core Rust构建框架：quickfile源码包无vendor，关闭--offline并迁移运行时libstd-rust依赖
+patch_quickfile_rust_build() {
+	local MK_FILE=$1
+	local TMP_FILE="${MK_FILE}.tmp"
+
+	grep -Fq '$(TOPDIR)/include/rust-package.mk' "$MK_FILE" || return 0
+
+	if ! grep -Fq 'CARGO_PKG_ARGS := $(filter-out --offline,$(CARGO_PKG_ARGS))' "$MK_FILE" &&
+		! grep -Eq 'Download/vendor|PKG_VENDOR' "$MK_FILE"; then
+		awk '
+			{
+				print
+				if ($0 == "include $(TOPDIR)/include/rust-package.mk") {
+					print "CARGO_PKG_ARGS := $(filter-out --offline,$(CARGO_PKG_ARGS))"
+				}
+			}
+		' "$MK_FILE" > "$TMP_FILE" &&
+			mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
+	fi
+
+	awk '{ gsub(/\$\(RUST_ARCH_DEPENDS\)/, "$(RUST_PKG_DEPENDS)"); print }' "$MK_FILE" > "$TMP_FILE" &&
+		mv "$TMP_FILE" "$MK_FILE" || { rm -f "$TMP_FILE"; return 1; }
+
+	grep -Fq '$(RUST_PKG_DEPENDS)' "$MK_FILE" &&
+		(grep -Fq 'CARGO_PKG_ARGS := $(filter-out --offline,$(CARGO_PKG_ARGS))' "$MK_FILE" ||
+			grep -Eq 'Download/vendor|PKG_VENDOR' "$MK_FILE")
+}
+
+QUICKFILE_MAKEFILE="$PACKAGE_PATH/luci-app-quickfile/quickfile/Makefile"
+FIX "quickfile" "$QUICKFILE_MAKEFILE" patch_quickfile_rust_build "$QUICKFILE_MAKEFILE"
